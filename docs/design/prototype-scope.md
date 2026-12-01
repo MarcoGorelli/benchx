@@ -89,10 +89,10 @@ proto-workbench).
   optional integer, `slot` (`prototype-design.md` §2).
 - One command, `bx compare`, has a read mode and a measure mode
   (`prototype-design.md` §1).
-- The local store is a single Parquet file in one place,
-  the project's `store.parquet` (`paths.store` in `benchx.conf.json`), and `bx run` delivers to it. JSON is for
-  documents in transit (work orders, result files, comparison documents),
-  never for the store.
+- The local store is a single file in one place, the project's `store.parquet`
+  (`store.jsonl` without pyarrow; `paths.store` in `benchx.conf.json`), and `bx run`
+  delivers to it. The other JSON files are documents in transit (work orders,
+  result files, comparison documents).
 - Ingest acknowledgment = validated and durable (schema §5.4).
 - Entities auto-create; unit conflicts reject (schema §5.4).
 - Batches are per-result, non-atomic (schema §5.4).

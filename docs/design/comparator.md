@@ -277,7 +277,7 @@ core dimensions, and the requirements of §3:
 ```python
 class Method:
     name = "benchx/paired-relative"
-    version = "v1"
+    version = "v2"
     dims = ("round", "side")
     requires = ("equal-attempts", "alternating-slots", "duplicate-points")
 
@@ -450,9 +450,11 @@ document even after newer points arrive.
 2. **Multiple comparisons across units.** The framework calls a method once per
    unit, so no method can see the other units' results, and multiple-comparison
    control cannot be a method. It would be a step over the Assessments of a whole
-   document. The need is real at the defaults: *k* = 3 at 3 rounds is about 90%
-   confidence per unit (§4.3), so a suite of 100 unchanged workloads would be
-   expected to report about 10 changes.
+   document. Under `paired-relative/v2` (§4.4) the per-unit false-positive rate is
+   the normal tail at *k* σ whatever the rounds, 0.27% at *k* = 3, so a suite of
+   100 unchanged workloads would be expected to report about 0.3 changes and one
+   of 1,000 about 3. v1, with *m* = *k* at 3 rounds, reported about 10 per 100
+   (#126). The question is whether large suites need more than that.
 
 ## 8. Worked examples
 
@@ -460,7 +462,8 @@ One series throughout: NumPy `sort`, float64, 10⁶ elements, wall time. **The v
 are constructed to show the mechanism, not measured.** Every number below was
 computed from these values by the prototypes of §1, which are not in the repository
 yet; tests that pin the numbers are planned with them.
-All three use *k* = 3.
+All three use *k* = 3; a threshold is *m* × the standard error, with *m* the t
+quantile of §4.4 at the example's degrees of freedom.
 
 ### 8.1 Run mode: paired by round
 
@@ -470,8 +473,8 @@ ratio within a round spreads by only 0.7%.
 
 | Treatment | Effect | Standard error | Threshold | Finding |
 |---|---|---|---|---|
-| Paired by round, `dims=("round", "side")` | +1.99% | 0.22% | 0.65% | regressed |
-| Two buckets, `dims=("side",)` | +1.97% | 2.33% | 7.00% | no change detected |
+| Paired by round, `dims=("round", "side")` | +1.99% | 0.22% | 0.90% (*m* = 4.1, 9 df) | regressed |
+| Two buckets, `dims=("side",)` | +1.97% | 2.33% | 8.10% (*m* = 3.5, 18 df) | no change detected |
 
 Pairing cuts the standard error about 11× here, whichever effect measure is used:
 10.8× for relative change and ratio of means, 10.9× for log ratio, 11.8× for

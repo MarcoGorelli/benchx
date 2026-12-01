@@ -14,7 +14,7 @@ designed around it (see the repository README for the philosophy).
 | [`comparator.md`](comparator.md) | Verdicts in history mode and run mode: selectors, evidence and methods, the eligibility guard, the comparison document | draft |
 | [`ci-workbench.md`](ci-workbench.md) | Unattended CI workbenches: the provisioning handoff, lifecycle, durable unit staging and restarts, trust and repository boundaries | draft |
 | [`prototype-scope.md`](prototype-scope.md) | What the minimal implementation demonstrates and the decisions locked for it | agreed |
-| [`prototype-design.md`](prototype-design.md) | How the implementation is built: one CLI over a Python API, a Parquet store, three JSON documents | draft |
+| [`prototype-design.md`](prototype-design.md) | How the implementation is built: one CLI over a Python API, a single-file store (Parquet or JSON Lines), three JSON documents | draft |
 | [`measurement-result-parquet.md`](measurement-result-parquet.md) | The Parquet form of a result: the mapping from the result schema to Arrow types, the message columns of the store's row | agreed |
 
 Not yet designed (roles fixed in the decomposition, documents pending):

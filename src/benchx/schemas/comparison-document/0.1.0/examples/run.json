@@ -12,10 +12,10 @@
   },
   "method": {
     "name": "benchx/paired-relative",
-    "version": "v1",
+    "version": "v2",
     "configuration": {
       "k": 3.0,
-      "min_rounds": 3
+      "min_rounds": 4
     }
   },
   "estimator": {
@@ -40,7 +40,7 @@
       "series": "c4a8e21f6b0d3975e1f8a2c6d4b07e3915fa8c2d6e0b4a7193d5c8f2e6a1b047",
       "method": {
         "name": "benchx/paired-relative",
-        "version": "v1"
+        "version": "v2"
       },
       "verdict": "regressed",
       "effect": {
@@ -71,25 +71,34 @@
         {
           "producer": "benchx/gbench-adapter",
           "ingest_key": "run-9b2e:TakeChunked/4194304/2:slot-6:wall-time"
+        },
+        {
+          "producer": "benchx/gbench-adapter",
+          "ingest_key": "run-9b2e:TakeChunked/4194304/2:slot-7:wall-time"
+        },
+        {
+          "producer": "benchx/gbench-adapter",
+          "ingest_key": "run-9b2e:TakeChunked/4194304/2:slot-8:wall-time"
         }
       ],
       "excluded": [],
       "details": {
-        "rounds": 3,
+        "rounds": 4,
         "reference_estimate": 0.0455,
         "noise": 0.0021,
         "noise_kind": "standard-error",
         "noise_source": "paired-rounds",
-        "degrees_of_freedom": 2,
-        "threshold": 0.0063
+        "degrees_of_freedom": 3,
+        "multiplier": 9.219,
+        "threshold": 0.0194
       },
       "unmatched_differences": [],
       "attempts": {
         "baseline": {
-          "success": 3
+          "success": 4
         },
         "contender": {
-          "success": 3
+          "success": 4
         }
       }
     },
@@ -101,19 +110,11 @@
       "series": "7d13f0b9c2e64a8815d7ca30e9f2b6417ac8d05e3b1f96c2704ea8d1c3b5f692",
       "method": {
         "name": "benchx/paired-relative",
-        "version": "v1"
+        "version": "v2"
       },
       "verdict": "indeterminate",
       "reason": "insufficient-rounds",
       "used": [
-        {
-          "producer": "benchx/gbench-adapter",
-          "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-7:wall-time"
-        },
-        {
-          "producer": "benchx/gbench-adapter",
-          "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-8:wall-time"
-        },
         {
           "producer": "benchx/gbench-adapter",
           "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-9:wall-time"
@@ -121,6 +122,14 @@
         {
           "producer": "benchx/gbench-adapter",
           "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-10:wall-time"
+        },
+        {
+          "producer": "benchx/gbench-adapter",
+          "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-11:wall-time"
+        },
+        {
+          "producer": "benchx/gbench-adapter",
+          "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-12:wall-time"
         }
       ],
       "excluded": [],
@@ -178,11 +187,11 @@
     },
     {
       "producer": "benchx/gbench-adapter",
-      "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-7:wall-time"
+      "ingest_key": "run-9b2e:TakeChunked/4194304/2:slot-7:wall-time"
     },
     {
       "producer": "benchx/gbench-adapter",
-      "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-8:wall-time"
+      "ingest_key": "run-9b2e:TakeChunked/4194304/2:slot-8:wall-time"
     },
     {
       "producer": "benchx/gbench-adapter",
@@ -194,11 +203,19 @@
     },
     {
       "producer": "benchx/gbench-adapter",
-      "ingest_key": "run-9b2e:TakeChunked/1024/2:slot-11:wall-time"
+      "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-11:wall-time"
     },
     {
       "producer": "benchx/gbench-adapter",
-      "ingest_key": "run-9b2e:TakeChunked/1024/2:slot-12:wall-time"
+      "ingest_key": "run-9b2e:TakeChunked/65536/2:slot-12:wall-time"
+    },
+    {
+      "producer": "benchx/gbench-adapter",
+      "ingest_key": "run-9b2e:TakeChunked/1024/2:slot-13:wall-time"
+    },
+    {
+      "producer": "benchx/gbench-adapter",
+      "ingest_key": "run-9b2e:TakeChunked/1024/2:slot-14:wall-time"
     }
   ]
 }

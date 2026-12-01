@@ -6,12 +6,14 @@
 ## 1. Shape
 
 One command-line tool over a Python API, a local store that is a single
-Parquet file, three document formats. No server, no daemon: the transport is
+file (Parquet, or JSON Lines without pyarrow), three document formats. No server, no daemon: the transport is
 the file system, which the ingest contract (schema §5.4) already accepts as a
 conforming delivery path. Every arrow in the slice is a file a reviewer can
 open. JSON is for documents in transit, the work orders, result files, and
-comparison documents that pass between components; the store is Parquet only,
-one file any Arrow-capable tool can read.
+comparison documents that pass between components. The store is one Parquet
+file any Arrow-capable tool can read when `pyarrow` (`benchx[parquet]`) is
+installed, and one JSON Lines file with the same rows and ingest contract
+otherwise (§4).
 
 ```
 bx run <order.json> [--out DIR] [--no-ingest]
@@ -180,9 +182,10 @@ so the workbench, a CI script, or a notebook can do the same without a
 subprocess. Measure mode is a call into the session function, which calls the
 runner for each order and then the comparator.
 
-The local store has one place per project, `store.parquet` in the project root
-unless `paths.store` in `benchx.conf.json` says otherwise; no command takes another.
-`$BENCHX_HOME`, when set, relocates the store to `$BENCHX_HOME/store.parquet` and wins over
+The local store has one place per project, `store.parquet` (or `store.jsonl`
+without pyarrow) in the project root unless `paths.store` in `benchx.conf.json`
+says otherwise; an existing file of either kind is kept rather than split into two.
+`$BENCHX_HOME`, when set, relocates the store to `$BENCHX_HOME/store.{parquet,jsonl}` and wins over
 `paths.store` (for tests, CI and keeping a demo out of your real store).
 `bx run` delivers what it measures there: it writes the result files,
 then ingests exactly those files. The `runner` module itself stays
@@ -265,8 +268,8 @@ criterion 1 holds by construction.
   "selector": {"name": "benchx/run-profile", "version": "v1",
                "params": {"run_key": "urn:uuid:9b2e4f1a-…", "profile": "environments",
                           "baseline": "plain", "label": "build"}},
-  "method": {"name": "benchx/paired-relative", "version": "v1",
-             "configuration": {"k": 3.0, "min_rounds": 3}},
+  "method": {"name": "benchx/paired-relative", "version": "v2",
+             "configuration": {"k": 3.0, "min_rounds": 4}},
   "estimator": {"name": "median", "method_version": "benchx/median/v1", "input_level": "observations"},
   "identity_schema": "benchx/profile/environments/v1+benchx/benchx-identity/v1",
   "local_only": true,
@@ -275,14 +278,14 @@ criterion 1 holds by construction.
     {"workload": {"name": "TakeChunked…/4194304/2"},
      "quantity": "wall-time",
      "series": "…",
-     "method": {"name": "benchx/paired-relative", "version": "v1"},
+     "method": {"name": "benchx/paired-relative", "version": "v2"},
      "verdict": "regressed",
      "effect": {"measure": "relative", "value": 0.024},
      "used": [{"producer": "benchx/gbench-adapter", "ingest_key": "…"}],
      "excluded": [],
      "details": {"rounds": 10, "reference_estimate": 0.0455, "noise": 0.0021,
                  "noise_kind": "standard-error", "noise_source": "paired-rounds",
-                 "degrees_of_freedom": 9, "threshold": 0.0063},
+                 "degrees_of_freedom": 9, "multiplier": 4.094, "threshold": 0.0086},
      "unmatched_differences": ["/coordinates/subject/configuration/options/ARROW_HARDENED"]}
   ],
   "missing": [{"workload": {"name": "…"}, "quantity": "wall-time", "side": "contender"}],
@@ -434,13 +437,14 @@ implementation records the tree as it is at run time and does not detect stalene
 
 ## 4. Store (`bx ingest` + queries)
 
-The local store is one Parquet file, the project's `paths.store` (§1);
-the one other store is the temporary file `bx compare --results` compares
-through. There are no side files:
-no JSON, no separate entity tables. Each row is one result, the
-`benchmark_result` of schema §4.1:
+The local store is one file, the project's `paths.store` (§1): Parquet when
+`pyarrow` is installed, else JSON Lines (`store.jsonl`), which holds the same
+rows without the typed message columns and enforces the same ingest contract.
+The one other store is the temporary file that `bx compare --results` and
+`bx view --results` read through. There are no side files and no separate
+entity tables. Each row is one result, the `benchmark_result` of schema §4.1:
 
-- **Message columns:** the row `measurement-result-parquet.md` derives
+- **Message columns** (Parquet only): the row `measurement-result-parquet.md` derives
   from the result schema, typed structs and lists with open objects as
   canonical JSON, for queries.
 - **Derived columns:** the store project (the result's own, or
@@ -581,15 +585,18 @@ the other parameters stay in its workload, so every combination of them is its o
 (`bench_truncate [size=1000]`), and the parameter itself is not part of the name.
 
 Per comparison unit (one workload variant and quantity), the method
-`benchx/paired-relative/v1`:
+`benchx/paired-relative/v2` (`comparator.md` §4.4):
 
 - pairs the two sides' attempts by `procedure.round`;
 - takes each attempt's median observation;
 - computes per round the relative difference d = contender / baseline − 1;
 - reports the effect as the mean of d, and the noise as the standard error
   of d across rounds (`noise_source: paired-rounds`);
-- indicates a change when |effect| > *k* × noise, labeled by the quantity's
-  direction when known; otherwise *no change detected*;
+- indicates a change when |effect| > *m* × noise, where *m* (recorded as
+  `multiplier`) is the t quantile, at the noise's degrees of freedom, with the
+  two-sided tail of a normal at *k* σ: 5.5 at 6 rounds, 4.1 at 10, tending to *k*.
+  A change is labeled by the quantity's direction when known, otherwise `changed`;
+  no change is *no change detected*;
 - is indeterminate with a reason when fewer than `min_rounds` pairs exist, and
   never with fewer than two, since the noise is a standard error
   (`insufficient-rounds`), when a baseline value is zero, when a side has no
@@ -604,8 +611,8 @@ Deterministic quantities are deferred: none of the implementation's quantities i
 one, so a unit whose quantity is declared deterministic is indeterminate with
 reason `deterministic-deferred` rather than compared exactly (comparator §4).
 Default
-*k* = 3 and `min_rounds` = 3, overridable per invocation; per-project
-configuration is deferred. `bx compare` uses this method; which method a project
+*k* = 3 and `min_rounds` = 4, each set by `--k` / `--min-rounds`, else
+`compare.k` / `compare.min_rounds` in `benchx.conf.json`, else the default. `bx compare` uses this method; which method a project
 configures is `comparator.md` §7 question 1, open until reviewed.
 
 Comparison documents are recomputed on demand and not stored
@@ -732,7 +739,8 @@ ecosystem survey against Rust and Go for the most mature libraries on every
 contract-critical need and the fastest iteration while the document formats
 settle:
 
-- `pyarrow` for the single-file Parquet store and nested list/struct columns;
+- `pyarrow`, optional (`benchx[parquet]`), for the single-file Parquet store and
+  nested list/struct columns; without it the store is JSON Lines;
 - `jsonschema` with a `referencing` registry, since the work-order schema
   references the result schema;
 - `rfc8785` for canonical JSON in fingerprints and the work-order hash;
