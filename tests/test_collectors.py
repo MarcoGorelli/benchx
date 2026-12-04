@@ -103,6 +103,16 @@ def test_warn_runs_on_and_marks_the_results(tmp):
     assert "facts" in collected.system  # the facts are still recorded
 
 
+def test_a_refusal_counts_the_differences_it_leaves_out(tmp):
+    """The warnings of a refusing collector stay off the terminal, so its refusal says how many it does not list."""
+    wanted = {f"k{i}": i for i in range(collectors.MAX_DIFFS + 3)}
+    shown = messages(run_all([spec(expect=wanted)], tmp))
+    assert len(shown) == collectors.MAX_DIFFS + 1
+    assert shown[-1] == "collector 'facts': and 3 more difference(s), in the log"
+    exact = {f"k{i}": i for i in range(collectors.MAX_DIFFS)}
+    assert len(messages(run_all([spec(expect=exact)], tmp))) == collectors.MAX_DIFFS
+
+
 def test_a_collector_that_cannot_run_cannot_verify(tmp):
     broken = spec(script="import sys; sys.exit(1)", verify="how_built")
     assert "failed" in messages(run_all([broken], tmp, declared={"a": 1}))[0]

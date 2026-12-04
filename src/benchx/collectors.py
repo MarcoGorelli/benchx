@@ -112,7 +112,8 @@ def run_all(specs, *, declared, cwd, env, artifacts_dir, taken=()) -> Collected:
         facts, why = _collect(spec, cwd, env)
         took = time.monotonic() - started
         problems = []
-        # Each problem of a collector that refuses is a `refused:` line too; the log keeps the warning.
+        # A collector that refuses says its problems as `refused:` lines (the first MAX_DIFFS, and how many more),
+        # so the log alone keeps the warnings.
         refused = log.REPEATED if checks and refuse else {}
         if facts is None:
             out.warnings.append("collector-failed")
@@ -139,11 +140,20 @@ def run_all(specs, *, declared, cwd, env, artifacts_dir, taken=()) -> Collected:
             problems += [f"collector {name!r}: expect {d}" for d in _differences(spec.get("expect", {}), facts)]
             if problems:
                 out.warnings.append("collector-mismatch")
-                logger.warning("collector %s: %d difference(s) from what was declared or expected", name, len(problems), extra=refused)
+                logger.warning(
+                    "collector %s: %d difference(s) from what was declared or expected",
+                    name,
+                    len(problems),
+                    extra=refused,
+                )
                 for problem in problems[:MAX_LOGGED_DIFFS]:
                     logger.warning("%s", problem, extra=refused)
                 if len(problems) > MAX_LOGGED_DIFFS:
                     logger.warning("collector %s: and %d more", name, len(problems) - MAX_LOGGED_DIFFS, extra=refused)
         if problems and checks and refuse:  # an unchecked collector that fails only warns
             out.refusals += [Refusal(problem) for problem in problems[:MAX_DIFFS]]
+            if len(problems) > MAX_DIFFS:  # the rest are in the log, which keeps up to MAX_LOGGED_DIFFS
+                out.refusals.append(
+                    Refusal(f"collector {name!r}: and {len(problems) - MAX_DIFFS} more difference(s), in the log")
+                )
     return out
