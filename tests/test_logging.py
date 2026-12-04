@@ -441,3 +441,40 @@ def test_a_refused_comparison_does_not_print_the_store_path(tmp, capsys):
     )  # pyperf, the default adapter, takes no --repetitions
     err = capsys.readouterr().err
     assert "pyperf takes no --repetitions" in err and "store.parquet" not in err and "store.jsonl" not in err
+
+
+# --- warnings: on the terminal unless they repeat the command's own output
+
+
+@pytest.mark.parametrize(
+    ("verbosity", "shown"),
+    [
+        (0, ["a warning", "an error"]),
+        (-1, ["a warning", "an error"]),
+        (-2, ["an error"]),
+    ],
+)
+def test_every_warning_is_on_the_terminal_and_not_only_in_the_log(verbosity, shown, capsys):
+    """A plain `logger.warning` is shown as a console message is (#189's review): nothing a user should
+    know is only in the log, as the same-build warning of #185 was."""
+    log.start_console(verbosity)
+    try:
+        logger = logging.getLogger("benchx.anywhere")
+        logger.info("an info record")
+        logger.warning("a warning")
+        logger.error("an error")
+    finally:
+        log.stop()
+    assert capsys.readouterr().err.splitlines() == shown
+
+
+def test_a_repeated_warning_is_kept_in_the_log_and_not_shown_twice(tmp, capsys):
+    path = tmp / "repeated.log"
+    log.start_console(0)
+    log.configure(path, argv=["x"])
+    try:
+        logging.getLogger("benchx.runner").warning("case 1/1 f: error, exit 1", extra=log.REPEATED)
+    finally:
+        log.stop()
+    assert capsys.readouterr().err == ""
+    assert path.read_text().splitlines()[1].endswith(" WARNING case 1/1 f: error, exit 1")

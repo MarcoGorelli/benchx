@@ -13,7 +13,7 @@ import logging
 
 from jsonschema import Draft202012Validator
 
-from . import methods
+from . import log, methods
 from .core import catalog
 from .evidence import NOT_COMPARABLE, SIDE, CompareError, Evidence, Layout, Method, NotApplicable, Selection, pivot
 from .projection import workload_label
@@ -76,14 +76,21 @@ def _log_outcome(doc, documents, method: Method, configuration: dict, *, asked=N
     for failed in doc["failed_invariants"]:
         if "workload" in failed:
             where = f"{workload_label(failed['workload'])} [{failed['quantity']}]"
-            logger.warning("invariant %s failed for %s: %s", failed["invariant"], where, failed["detail"])
+            logger.warning(
+                "invariant %s failed for %s: %s", failed["invariant"], where, failed["detail"], extra=log.REPEATED
+            )
         else:
-            logger.error("invariant %s failed: %s; no unit was compared", failed["invariant"], failed["detail"])
+            logger.error(
+                "invariant %s failed: %s; no unit was compared",
+                failed["invariant"],
+                failed["detail"],
+                extra=log.REPEATED,
+            )
     groups = collections.defaultdict(list)
     for exclusion in doc["exclusions"]:
         groups[exclusion["reason"]].append(exclusion["result"])
     for reason, results in groups.items():
-        logger.warning("excluded %d result(s): %s", len(results), reason)
+        logger.warning("excluded %d result(s): %s", len(results), reason, extra=log.REPEATED)
         for result in results:
             logger.debug("excluded: %s %s", result["producer"], result["ingest_key"])
     if doc["missing"]:
@@ -95,6 +102,7 @@ def _log_outcome(doc, documents, method: Method, configuration: dict, *, asked=N
             len(doc["missing"]),
             first,
             ", …" if len(doc["missing"]) > 3 else "",
+            extra=log.REPEATED,
         )
         for m in doc["missing"]:
             logger.debug("missing: %s [%s] on %s", workload_label(m["workload"]), m["quantity"], m["side"])
@@ -138,6 +146,7 @@ def _log_outcome(doc, documents, method: Method, configuration: dict, *, asked=N
         len(doc["missing"]),
         len(doc["failed_invariants"]),
         len(doc["exclusions"]),
+        extra=log.REPEATED,  # the report's own summary
     )
 
 

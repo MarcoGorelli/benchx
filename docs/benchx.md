@@ -131,7 +131,8 @@ with a footer: `end: ok (exit 0), 41 s`. The word is `ok`, `invalid` (exit 1), `
 trace of a process that was killed (`SIGTERM`, `SIGHUP` or `SIGKILL`). A refusal for a bad
 flag or value leaves no folder; a run refused later, by the session, leaves `RUN_KEY/`
 holding only `bx.log`, which says why. At the default
-verbosity the terminal shows what `bx` printed before there was a log: the log is the full record, and `-v` shows its
+verbosity the terminal shows `bx`'s own messages and every warning and error (one that repeats what the command
+prints anyway, such as a failed case's line, stays in the log): the log is the full record, and `-v` shows its
 INFO records on the terminal (`-vv` DEBUG too), `-q` only warnings and errors, `-qq` only
 errors (`$BENCHX_VERBOSE` sets it: -2 or more). A `bx bench` call starts with a line saying what
 it measures and where it sits (`measuring np_mean.py on @numpy (round 1/5, slot 3)`), and `bx run`

@@ -679,7 +679,7 @@ def run(order_path, out_dir, allow_collectors=False) -> dict:
                         f"median {statistics.median(values):.3g} s, minimum {min(values):.3g} s"
                     )
             level, line, bad = _case_line(results, case_warnings, run_, duration, load, details)
-            logger.log(level, "%s: %s", label, line)
+            logger.log(level, "%s: %s", label, line, extra=log.REPEATED)  # the table has the case's status
             if logger.isEnabledFor(logging.DEBUG):
                 shown = [
                     f"{a['kind']} {_path_of(a['uri'])}"
@@ -712,6 +712,7 @@ def run(order_path, out_dir, allow_collectors=False) -> dict:
         len(cases),
         ", ".join(f"{status} {n}" for status, n in sorted(counts.items())) or "none",
         took,
+        extra=log.REPEATED,  # the table and the result line say it
     )
     if overwritten:
         logger.warning(

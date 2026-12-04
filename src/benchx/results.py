@@ -10,7 +10,7 @@ import json
 import logging
 from pathlib import Path
 
-from . import core, identity
+from . import core, identity, log
 from .core import loader
 from .core.errors import (
     AttemptConflict,
@@ -171,9 +171,10 @@ def ingest_documents(
                     existing[key][:16],
                     doc["ingest_key"],
                     payload[:16],
+                    extra=log.REPEATED,  # the caller reports each rejection; the payloads are the log's
                 )
             else:
-                logger.warning("%s: %s: %s", name, conflict.code, conflict.message)
+                logger.warning("%s: %s: %s", name, conflict.code, conflict.message, extra=log.REPEATED)
             continue
 
         existing[key] = payload

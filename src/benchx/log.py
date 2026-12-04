@@ -5,9 +5,9 @@ logger names are `benchx.runner`, `benchx.cli`, and so on. `benchx/__init__.py` 
 `benchx` logger a `NullHandler`: a library caller sees nothing unless it configures logging
 itself. The `bx` command installs two kinds of handler (cli.main):
 
-* the console handler (`start_console`), which writes to stderr exactly what `print` wrote
-  before logging existed: the bare message, for the records that carry `console=True` (the
-  messages `bx` shows its user, made with `console()`), or for every record under `-v`;
+* the console handler (`start_console`), which writes the bare message to stderr: for the
+  records that carry `console=True` (the messages `bx` shows its user, made with `console()`)
+  and for every warning and error, or for every record under `-v`;
 * the stdout handler, installed with it, for the records that carry `stdout=True` as well
   (`console().out()`): what a command that did work reports on stdout, a run's table and its
   result line. The log keeps them too. `-q` and `-qq` hide them by tier (`TABLE`, `SUMMARY`,
@@ -15,8 +15,9 @@ itself. The `bx` command installs two kinds of handler (cli.main):
   with) is shown on stderr at `-q` as well;
 * a file, or with `--log` stderr, for the whole log (`configure`), in one line format.
 
-At the default verbosity the terminal shows what `bx` showed before there was a log, and the log changes neither
-what a command stores nor its exit status. `-q` and `-qq` hide the stdout of a run that ended (the table, and by tier
+At the default verbosity the terminal shows the messages meant for the user and every warning and error, so a
+warning is never only in the log: a record that would repeat what the command prints anyway is logged below
+WARNING. The log changes neither what a command stores nor its exit status. `-q` and `-qq` hide the stdout of a run that ended (the table, and by tier
 the rest of its report); they are the only options that take anything off it. Query answers and machine-readable
 output (`--json`, `bx head`, `bx target`) stay `print`: they are not records.
 """
@@ -32,7 +33,7 @@ from pathlib import Path
 PACKAGE = "benchx"
 LEVELS = {"debug": logging.DEBUG, "info": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR}
 # What the terminal shows at each verbosity (-qq to -vv): its level, and whether it shows only
-# the messages meant for the user (console=True) or every record.
+# the messages meant for the user (console=True) and the warnings, or every record.
 _CONSOLE = {
     -2: (logging.ERROR, True),
     -1: (logging.WARNING, True),
@@ -43,6 +44,10 @@ _CONSOLE = {
 # The log's own line: UTC to the millisecond, as provenance.started_at and ended_at are written,
 # then the process id, so two `bx` processes given one file stay apart.
 _FORMAT = "%(asctime)s %(process)d %(name)s %(levelname)s %(message)s"
+# `extra=REPEATED`: a warning that repeats what the command's own output says (a failed case's line, under the
+# table that names it; a comparison's failed invariants, in its report). The log keeps it at its level, so
+# `--log-level warning` and a grep still find it, and the terminal does not show it twice.
+REPEATED = {"repeated": True}
 _CONTINUATION = "    "
 # How many `-q` a piece of stdout survives: the table of a run goes at the first, its summary
 # lines at the second, and an answer (what the user needs to see, even when failures are all)
@@ -127,8 +132,12 @@ class _NotStdout(logging.Filter):
 
 
 class _OnlyConsole(logging.Filter):
+    """At the default verbosity and under `-q`: the messages meant for the user, and every warning and error."""
+
     def filter(self, record):
-        return bool(getattr(record, "console", False))
+        if getattr(record, "console", False):
+            return True
+        return record.levelno >= logging.WARNING and not getattr(record, "repeated", False)
 
 
 class _Buffer(logging.Handler):
@@ -340,8 +349,8 @@ def degraded(text: str, *, shown: bool = False) -> None:
     _state.degraded.append(text)
     if shown:
         console(f"{PACKAGE}.cli").out(text, ANSWER, level=logging.WARNING)
-    else:
-        logging.getLogger(f"{PACKAGE}.cli").warning("%s", text)
+    else:  # the reader sees the cases that failed already, in the table and under it
+        logging.getLogger(f"{PACKAGE}.cli").warning("%s", text, extra=REPEATED)
 
 
 def once(key) -> bool:
@@ -368,9 +377,9 @@ def harness_output(logger, label, stream, text, *, failed, kept_at=None, limit=4
         header = f"{label}: {stream}, {len(lines)} lines (last {limit}; {where})"
     else:
         header = f"{label}: {stream}, {len(lines)} lines" + (f" (also in {kept_at})" if kept_at else "")
-    logger.log(level, "%s", header)
+    logger.log(level, "%s", header, extra=REPEATED)  # the failure is in the command's output; the text is the log's
     for line in kept:
-        logger.log(level, "%s: %s| %s", label, stream, line)
+        logger.log(level, "%s: %s| %s", label, stream, line, extra=REPEATED)
 
 
 def as_text(data) -> str:
