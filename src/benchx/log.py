@@ -16,8 +16,8 @@ itself. The `bx` command installs two kinds of handler (cli.main):
 * a file, or with `--log` stderr, for the whole log (`configure`), in one line format.
 
 At the default verbosity the terminal shows the messages meant for the user and every warning and error, so a
-warning is never only in the log: a record that would repeat what the command prints anyway is logged below
-WARNING. The log changes neither what a command stores nor its exit status. `-q` and `-qq` hide the stdout of a run that ended (the table, and by tier
+warning is never only in the log: a record that would repeat what the command prints anyway keeps its level and
+carries `extra=REPEATED`, which keeps it off the terminal. The log changes neither what a command stores nor its exit status. `-q` and `-qq` hide the stdout of a run that ended (the table, and by tier
 the rest of its report); they are the only options that take anything off it. Query answers and machine-readable
 output (`--json`, `bx head`, `bx target`) stay `print`: they are not records.
 """
@@ -45,7 +45,7 @@ _CONSOLE = {
 # then the process id, so two `bx` processes given one file stay apart.
 _FORMAT = "%(asctime)s %(process)d %(name)s %(levelname)s %(message)s"
 # `extra=REPEATED`: a warning that repeats what the command's own output says (a failed case's line, under the
-# table that names it; a comparison's failed invariants, in its report). The log keeps it at its level, so
+# table that names it, when there is one; a comparison's failed invariants, in its report). The log keeps it at its level, so
 # `--log-level warning` and a grep still find it, and the terminal does not show it twice.
 REPEATED = {"repeated": True}
 _CONTINUATION = "    "
@@ -279,6 +279,7 @@ def configure(setting, *, level: int = logging.DEBUG, argv=None) -> None:
     if setting is False or setting is None:
         _apply_level()
         return
+    shown = _state.console  # what it showed before the log was on is not repeated on a stderr that is the log
     if setting is True:
         # One stderr handler: the log stream, which `-v` and `-q` do not touch.
         _remove(_state.console)
@@ -293,11 +294,14 @@ def configure(setting, *, level: int = logging.DEBUG, argv=None) -> None:
     _state.started = time.monotonic()
     _apply_level()
     _header(argv)
-    # What happened before the log was on, in order. The console handler has shown what it shows, so a
-    # console message is not repeated on a stderr that is now the log itself.
+    # What happened before the log was on, in order. The console handler has shown what it shows (a console
+    # message, a warning, or under -v everything), so that is not repeated on a stderr that is now the log itself.
     for record in earlier:
-        if record.levelno >= level and not (setting is True and getattr(record, "console", False)):
-            handler.handle(record)
+        if record.levelno < level:
+            continue
+        if setting is True and shown is not None and record.levelno >= shown.level and shown.filter(record):
+            continue
+        handler.handle(record)
 
 
 def stop() -> None:

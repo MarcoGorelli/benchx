@@ -478,3 +478,24 @@ def test_a_repeated_warning_is_kept_in_the_log_and_not_shown_twice(tmp, capsys):
         log.stop()
     assert capsys.readouterr().err == ""
     assert path.read_text().splitlines()[1].endswith(" WARNING case 1/1 f: error, exit 1")
+
+
+@pytest.mark.parametrize("verbosity", [0, 1])
+def test_a_warning_before_the_log_is_not_shown_twice_on_a_stderr_log(verbosity, capsys):
+    """With `--log`, a record the console handler showed before `configure` is not replayed onto stderr: a
+    warning at any verbosity, and under -v an info record as well."""
+    log.start_console(verbosity)
+    try:
+        logger = logging.getLogger("benchx.anywhere")
+        logger.info("an info record")
+        logger.warning("a warning")
+        logger.warning("a repeated warning", extra=log.REPEATED)
+        log.configure(True, argv=["x"])
+    finally:
+        log.stop()
+    err = capsys.readouterr().err
+    assert err.count("a warning") == 1
+    assert err.count("an info record") == 1 if verbosity else "INFO an info record" in err
+    # Kept off the terminal at the default verbosity, so the log has it; under -v the terminal showed it.
+    assert err.count("a repeated warning") == 1
+    assert (" WARNING a repeated warning" in err) == (verbosity == 0)

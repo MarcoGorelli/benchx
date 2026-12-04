@@ -279,10 +279,13 @@ def note_case_ended(adapter_logger, status, timeout, native_path, *, parsed, ski
     if not native_path.exists():
         if not skipped:
             adapter_logger.log(
-                logging.WARNING if status == 0 else logging.DEBUG, "native output missing: %s", native_path
+                logging.WARNING if status == 0 else logging.DEBUG,
+                "native output missing: %s",
+                native_path,
+                extra=log.REPEATED,  # the case's line and its result say the case failed
             )
     elif not parsed:
-        adapter_logger.warning("native output does not parse: %s", native_path)
+        adapter_logger.warning("native output does not parse: %s", native_path, extra=log.REPEATED)
 
 
 def run_bounded(args, *, timeout, what, scripts=None, temporary=(), **kwargs) -> subprocess.CompletedProcess:

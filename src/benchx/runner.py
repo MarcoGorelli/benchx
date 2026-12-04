@@ -338,10 +338,13 @@ def _log_records(
     )
 
 
-def run(order_path, out_dir, allow_collectors=False) -> dict:
+def run(order_path, out_dir, allow_collectors=False, *, tabled=True) -> dict:
     """Execute one order; write results and the order into out_dir. The order's
     context collectors are commands the runner would execute, so they run only
-    if `allow_collectors`."""
+    if `allow_collectors`. `tabled`: the caller prints the run's table (`bx run`, `bx bench`), so a case's
+    line and the order's summary repeat it and stay off the terminal; `bx compare` shows no table, and
+    its report does not say why a case failed, so there they are shown."""
+    repeated = log.REPEATED if tabled else {}
     inspection = core.inspect(Path(order_path), "work-order")
     if inspection.data is None:
         _refuse(inspection.errors)
@@ -679,7 +682,7 @@ def run(order_path, out_dir, allow_collectors=False) -> dict:
                         f"median {statistics.median(values):.3g} s, minimum {min(values):.3g} s"
                     )
             level, line, bad = _case_line(results, case_warnings, run_, duration, load, details)
-            logger.log(level, "%s: %s", label, line, extra=log.REPEATED)  # the table has the case's status
+            logger.log(level, "%s: %s", label, line, extra=repeated)
             if logger.isEnabledFor(logging.DEBUG):
                 shown = [
                     f"{a['kind']} {_path_of(a['uri'])}"
@@ -712,7 +715,7 @@ def run(order_path, out_dir, allow_collectors=False) -> dict:
         len(cases),
         ", ".join(f"{status} {n}" for status, n in sorted(counts.items())) or "none",
         took,
-        extra=log.REPEATED,  # the table and the result line say it
+        extra=repeated,
     )
     if overwritten:
         logger.warning(

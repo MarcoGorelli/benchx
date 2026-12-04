@@ -112,12 +112,14 @@ def run_all(specs, *, declared, cwd, env, artifacts_dir, taken=()) -> Collected:
         facts, why = _collect(spec, cwd, env)
         took = time.monotonic() - started
         problems = []
+        # Each problem of a collector that refuses is a `refused:` line too; the log keeps the warning.
+        refused = log.REPEATED if checks and refuse else {}
         if facts is None:
             out.warnings.append("collector-failed")
             problems.append(f"collector {name!r} failed: {why}")
             logger.info("collector %d/%d %s: failed, %.1f s", number, len(specs), name, took)
             logger.warning(
-                "collector %s failed: %s", name, why
+                "collector %s failed: %s", name, why, extra=refused
             )  # even when it only warns: the reason is lost otherwise
         else:
             logger.info("collector %d/%d %s: ok, %.1f s", number, len(specs), name, took)
@@ -137,11 +139,11 @@ def run_all(specs, *, declared, cwd, env, artifacts_dir, taken=()) -> Collected:
             problems += [f"collector {name!r}: expect {d}" for d in _differences(spec.get("expect", {}), facts)]
             if problems:
                 out.warnings.append("collector-mismatch")
-                logger.warning("collector %s: %d difference(s) from what was declared or expected", name, len(problems))
+                logger.warning("collector %s: %d difference(s) from what was declared or expected", name, len(problems), extra=refused)
                 for problem in problems[:MAX_LOGGED_DIFFS]:
-                    logger.warning("%s", problem)
+                    logger.warning("%s", problem, extra=refused)
                 if len(problems) > MAX_LOGGED_DIFFS:
-                    logger.warning("collector %s: and %d more", name, len(problems) - MAX_LOGGED_DIFFS)
+                    logger.warning("collector %s: and %d more", name, len(problems) - MAX_LOGGED_DIFFS, extra=refused)
         if problems and checks and refuse:  # an unchecked collector that fails only warns
             out.refusals += [Refusal(problem) for problem in problems[:MAX_DIFFS]]
     return out

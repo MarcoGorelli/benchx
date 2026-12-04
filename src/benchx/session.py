@@ -303,16 +303,19 @@ def _source_uri(sides, source_uri) -> str:
     return uris.pop()
 
 
-def _run_side(side: dict, path: Path, store=None, *, title="the order", **order) -> tuple[dict, dict | None]:
+def _run_side(
+    side: dict, path: Path, store=None, *, title="the order", tabled=False, **order
+) -> tuple[dict, dict | None]:
     """Write one side's order to `path`, run it (results go beside `orders/`),
     and deliver them to `store` unless it is None. The runner's summary, and the
-    store's outcome (None without a store). `title` names the slot in the log."""
+    store's outcome (None without a store). `title` names the slot in the log; `tabled`, that the
+    caller prints the run's table (`runner.run`)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(_order(side, **order), indent=1) + "\n")
     logger.info("%s: order %s", title, path)  # before the wait it describes
     started = time.monotonic()
     # The order is this session's own, built from the user's configuration: its collectors may run.
-    summary = runner.run(path, path.parent.parent, allow_collectors=True)
+    summary = runner.run(path, path.parent.parent, allow_collectors=True, tabled=tabled)
     logger.debug(
         "%s: work order %s; output %s; artifacts %s",
         title,
@@ -439,6 +442,7 @@ def bench_target(
         out / "orders" / order_file,
         store,
         title=f"slot {slot}" if slot is not None else "the order",
+        tabled=True,  # cmd_bench prints the table
         harness=harness,
         suite=suite,
         filter=filter,
