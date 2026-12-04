@@ -27,6 +27,11 @@ The driver records the environment it actually had, before it imports the
 user's module: a digest in every worker's run metadata and, from a worker,
 the full environment as an artifact. The adapter reports what the workers had, not what the manager
 passed, and warns `env-mismatch` when the two differ.
+
+Stability: pyperf's manager checks each benchmark when it ends (its `format_checks`: a wide
+standard deviation, too few samples, outliers, a raw value under 1 ms) and prints its findings
+to stdout only. The adapter reads them from there, and the result carries the `pyperf-unstable`
+warning, with pyperf's reasons on the case's line in the log.
 """
 
 import hashlib
@@ -81,6 +86,9 @@ DEFAULT_CASE_PREFIXES = ("bench_", "benchmark_")
 PARAMS = Path(__file__).with_name("benchx_params.py")  # the driver loads a copy of it by path
 
 ENV_DIGEST_KEY = "benchx_env_sha256"
+
+UNSTABLE = "pyperf-unstable"
+_UNSTABLE_HEADER = "WARNING: the benchmark result may be unstable"  # pyperf._cli.format_checks
 # Variables recorded beside the core and project allowlist when set in a worker.
 ENV_ALLOWLIST = ("PYTHONHASHSEED",)
 
@@ -568,8 +576,23 @@ def context_facts(native: dict | None) -> tuple[dict, dict]:
     return system, info
 
 
+def unstable_reasons(stdout: str) -> list[str]:
+    """pyperf's reasons for calling a result unstable: the `* ` lines under its warning in the
+    manager's stdout, none when it printed no such warning."""
+    lines = stdout.splitlines()
+    if _UNSTABLE_HEADER not in lines:
+        return []
+    reasons = []
+    for line in lines[lines.index(_UNSTABLE_HEADER) + 1 :]:
+        if not line.startswith("* "):
+            break
+        reasons.append(line[2:].strip())
+    return reasons
+
+
 def observed_environment(run: dict, case: str, env_names) -> tuple[dict, list[str]]:
-    """The environment the workers actually had, and the warnings about it.
+    """The environment the workers actually had, and the warnings about it, and `pyperf-unstable`
+    when pyperf said the result may be unstable.
 
     Facts come from the worker-side capture, never from what the manager
     passed. A digest in every run is compared with the digest of what the
@@ -590,6 +613,8 @@ def observed_environment(run: dict, case: str, env_names) -> tuple[dict, list[st
             warnings.append("env-mismatch")
         if captured is None:
             warnings.append("env-capture-missing")
+    if unstable_reasons(run.get("stdout", "")):
+        warnings.append(UNSTABLE)
     return facts, warnings
 
 
@@ -607,6 +632,8 @@ def explain_warnings(run: dict, case: str, warnings: list[str]) -> dict[str, str
         details["env-capture-missing"] = (
             "the worker-environment file did not parse" if written else "no worker-environment file was written"
         )
+    if UNSTABLE in warnings:
+        details[UNSTABLE] = "; ".join(unstable_reasons(run.get("stdout", "")))
     return details
 
 

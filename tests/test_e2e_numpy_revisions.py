@@ -214,6 +214,11 @@ def uncommitted_edit(checkout):
         path.write_bytes(original)
 
 
+def caveats_of(doc) -> set:
+    """The comparison's caveats, without pyperf's view of the timings, which depends on the machine's noise."""
+    return {c for u in doc["units"] for c in u["caveats"] if not c.endswith(": pyperf-unstable")}
+
+
 def test_a_dirty_workspace_is_compared_and_labeled_local_only(project, worktrees, built):
     """UC-03 §10: the second revision's checkout, with an uncommitted edit, is the contender (`WORKSPACE`)."""
     with uncommitted_edit(built):
@@ -226,7 +231,7 @@ def test_a_dirty_workspace_is_compared_and_labeled_local_only(project, worktrees
     check(doc, probed, worktrees, local_only=True)
     # Only the subject is dirty: the probe suite is a clean file in a repository of its own, recorded
     # apart from the checkout, so no benchmark warning, and the clean tag is not named.
-    assert {c for u in doc["units"] for c in u["caveats"]} == {"contender: dirty-subject-tree"}
+    assert caveats_of(doc) == {"contender: dirty-subject-tree"}
     said = done.stderr
     assert f"contender tree {built}" in said and "local-only" in said
     assert said.index("local-only") < said.index("round 1/")  # said before measuring
@@ -240,7 +245,7 @@ def test_an_uncommitted_benchmark_file_is_compared_and_labeled_local_only(projec
     assert done.returncode == 0, done.stderr[-3000:]
     doc, probed = json.loads(done.stdout), probe_out.read_text().splitlines()
     check(doc, probed, worktrees, local_only=True)
-    assert {c for u in doc["units"] for c in u["caveats"]} == {
+    assert caveats_of(doc) == {
         "baseline: dirty-benchmark-tree",
         "contender: dirty-benchmark-tree",
     }

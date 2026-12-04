@@ -96,7 +96,9 @@ def test_bench_command_runs_and_ingests(tree, capsys):
 def test_the_warnings_every_case_carries_are_said_once_above_the_table(tree, capsys):
     assert cli.main(["bench", "mod.py", "bench_a", "bench_b", "--run-key", "cav", *FAST]) == cli.EXIT_OK
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "caveats: dirty-benchmark-tree, dirty-subject-tree"  # the fixture's tree is dirty
+    caveats = lines[0].removeprefix("caveats: ").split(", ")
+    # the fixture's tree is dirty; pyperf may find the fixture's few, short values unstable
+    assert [c for c in caveats if c != "pyperf-unstable"] == ["dirty-benchmark-tree", "dirty-subject-tree"]
     assert lines[1].startswith("case ") and "[" not in "\n".join(lines[1:5])  # not in the status column
 
 

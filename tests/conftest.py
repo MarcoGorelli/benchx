@@ -159,10 +159,18 @@ def tmp(tmp_path):
     return tmp_path
 
 
+TIMING_WARNINGS = ("pyperf-unstable",)  # what pyperf thinks of the timings: the tests' few, short values often earn it
+
+
 def warnings_of(document) -> list:
     """A result's quality warnings other than the dirty-tree ones, which a test earns by running in a
-    tree with uncommitted files (schema §4.1). For tests of what the collectors and the workers warn."""
-    return [w for w in document.get("quality", {}).get("warnings", []) if not str(w).startswith("dirty-")]
+    tree with uncommitted files (schema §4.1), and the timing ones, which depend on the machine's noise.
+    For tests of what the collectors and the workers warn."""
+    return [
+        w
+        for w in document.get("quality", {}).get("warnings", [])
+        if not str(w).startswith("dirty-") and w not in TIMING_WARNINGS
+    ]
 
 
 def copy_tree(src: Path, dst: Path) -> Path:

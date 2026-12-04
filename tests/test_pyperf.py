@@ -301,6 +301,11 @@ def test_environment_passes_through_to_the_workers(tmp, tree):
 NAMES = snapshot.env_allowlist({}, adapter.ENV_ALLOWLIST)
 
 
+def env_warnings(run, case="f"):
+    """`observed_environment`'s warnings about the environment, without pyperf's view of the timings."""
+    return [w for w in adapter.observed_environment(run, case, NAMES)[1] if w != adapter.UNSTABLE]
+
+
 def test_the_worker_environment_artifact_holds_only_allowlisted_names(tmp, tree):
     env = {"OPENBLAS_NUM_THREADS": "1", "PYTHONHASHSEED": "0", "MY_CI_TOKEN": "hunter2"}
     _, _, run = _case_run(tmp, tree, None, "f", env=env)
@@ -308,7 +313,7 @@ def test_the_worker_environment_artifact_holds_only_allowlisted_names(tmp, tree)
     assert "hunter2" not in path.read_text()
     assert run["worker_env"]["OPENBLAS_NUM_THREADS"] == "1" and run["worker_env"]["PYTHONHASHSEED"] == "0"
     assert "MY_CI_TOKEN" not in run["worker_env"]
-    assert adapter.observed_environment(run, "f", NAMES)[1] == []  # the digest still covers everything
+    assert env_warnings(run) == []  # the digest still covers everything
 
 
 def test_a_project_name_reaches_the_worker_capture(tmp, tree):
@@ -340,24 +345,24 @@ def test_scrubbed_workers_are_reported_as_env_mismatch(tmp, tree):
     without = [f for f in invocation if f != "--copy-env"]
     _, _, run = _case_run(tmp, tree, without, "f")
     assert run["native"] is not None
-    facts, warnings = adapter.observed_environment(run, "f", NAMES)
-    assert warnings == ["env-mismatch"]
+    facts = adapter.observed_environment(run, "f", NAMES)[0]
+    assert env_warnings(run) == ["env-mismatch"]
     assert facts["process"]["environment"] is not None  # what the workers had, however little
 
 
 def test_digest_mismatch_with_a_fake_native_file(tmp, tree):
     _, _, run = _case_run(tmp, tree, None, "f")
-    assert adapter.observed_environment(run, "f", NAMES)[1] == []
+    assert env_warnings(run) == []
     tampered = copy.deepcopy(run)
     tampered["native"]["metadata"][adapter.ENV_DIGEST_KEY] = "0" * 64
-    assert adapter.observed_environment(tampered, "f", NAMES)[1] == ["env-mismatch"]
+    assert env_warnings(tampered) == ["env-mismatch"]
     missing = copy.deepcopy(run)
     del missing["native"]["metadata"][adapter.ENV_DIGEST_KEY]
-    assert adapter.observed_environment(missing, "f", NAMES)[1] == ["env-mismatch"]
+    assert env_warnings(missing) == ["env-mismatch"]
     uncaptured = dict(run, worker_env=None)
-    facts, warnings = adapter.observed_environment(uncaptured, "f", NAMES)
+    facts = adapter.observed_environment(uncaptured, "f", NAMES)[0]
     # nothing substituted: null, which matches nothing (schema §4.3)
-    assert warnings == ["env-capture-missing"] and facts["process"]["environment"] is None
+    assert env_warnings(uncaptured) == ["env-capture-missing"] and facts["process"]["environment"] is None
 
 
 def test_driver_digest_matches_the_adapters(tmp, tree):
@@ -495,6 +500,39 @@ def test_translating_captured_output():
     system, info = adapter.context_facts(native)
     assert info["library_version"] == "2.10.0" and "config" in system["cpu"] and system["runtime"]["python"]
     assert adapter.harness(info) == {"name": "pyperf", "version": "2.10.0"}
+
+
+UNSTABLE_STDOUT = """\
+.....................
+
+WARNING: the benchmark result may be unstable
+* the standard deviation (839 ns) is 52% of the mean (1.61 us)
+* the shortest raw value is only 44.3 us
+
+Try to rerun the benchmark with more runs, values and/or loops.
+Run 'python -m pyperf system tune' command to reduce the system jitter.
+Use pyperf stats, pyperf dump and pyperf hist to analyze results.
+Use --quiet option to hide these warnings.
+
+f: Mean +- std dev: 1.61 us +- 0.84 us
+"""
+
+
+def test_pyperf_saying_a_result_may_be_unstable_is_a_warning_with_its_reasons():
+    """pyperf prints its stability checks to stdout only (#184)."""
+    run = {"stdout": UNSTABLE_STDOUT, "native": None, "worker_env": None}
+    assert adapter.unstable_reasons(UNSTABLE_STDOUT) == [
+        "the standard deviation (839 ns) is 52% of the mean (1.61 us)",
+        "the shortest raw value is only 44.3 us",
+    ]
+    assert adapter.observed_environment(run, "f", NAMES)[1] == [adapter.UNSTABLE]
+    assert adapter.explain_warnings(run, "f", [adapter.UNSTABLE]) == {
+        adapter.UNSTABLE: "the standard deviation (839 ns) is 52% of the mean (1.61 us); "
+        "the shortest raw value is only 44.3 us"
+    }
+    stable = {**run, "stdout": "f: Mean +- std dev: 1.61 us +- 0.01 us\n"}
+    assert adapter.unstable_reasons(stable["stdout"]) == []
+    assert adapter.observed_environment(stable, "f", NAMES)[1] == []
 
 
 def test_boot_time_is_provenance_not_environment():

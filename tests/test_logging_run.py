@@ -150,6 +150,8 @@ def test_a_case_line_is_info_unless_the_case_did_badly():
         "skipped (harness.skipped): no GPU, exit 0, 41.2 s, load 0.42",
     )
     assert case_line([result("success")], load=None)[1].endswith("load n/a")
+    # pyperf finds short micro-benchmarks unstable often: said on the line, not raised (#184)
+    assert case_line([result("success")], ["pyperf-unstable"])[0] == logging.INFO
 
 
 def test_a_non_zero_exit_raises_the_level_though_the_status_is_success():

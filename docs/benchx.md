@@ -201,6 +201,12 @@ functions are compared. That suits a function that exercises code elsewhere in t
 When the function body is what changes, declare a `version` (`bench_a.version = "1"`). A
 function without readable source has no version.
 
+When pyperf says a result may be unstable (a wide standard deviation, too few samples,
+outliers, or a raw value under 1 ms), the result carries the `pyperf-unstable` warning (in
+`quality.warnings`), asv benchmarks included. pyperf's reasons are on the case's line in the
+log, and `bx bench` and `bx compare` list the warning with their other caveats. It is a hint to
+give the benchmark more values, loops or processes, not a failure.
+
 `bx bench MODULE.py [FUNCTION …]` is the shorthand for the quickest case, timing a few
 functions: the module's git checkout is the target, its path the suite, and the
 functions are exact case names. `bx compare` takes the same shorthand for each target when

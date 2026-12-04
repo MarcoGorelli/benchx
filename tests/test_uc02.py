@@ -172,7 +172,8 @@ def test_an_uncommitted_edit_is_compared_and_named(tree, capsys):
     code, doc, _ = compare(capsys, "--min-rounds", "2")
     assert code == cli.EXIT_OK and doc["failed_invariants"] == []
     # The suite is in the subject's tree, so the benchmark is dirty as the subject is (#89).
-    assert doc["local_only"] is True and set(doc["units"][0]["caveats"]) == {
+    caveats = {c for c in doc["units"][0]["caveats"] if not c.endswith(": pyperf-unstable")}  # timing-dependent
+    assert doc["local_only"] is True and caveats == {
         f"{side}: dirty-{what}-tree" for side in ("baseline", "contender") for what in ("subject", "benchmark")
     }
 
